@@ -1,52 +1,31 @@
-# Painel de Clubes CETEC (React)
+# Educacode
 
-Aplicacao frontend em React + Vite para login, dashboard e gestao de clubes com integracao via Apps Script.
+Painel web para acompanhar clubes, alunos, encontros, roteiros didáticos, competições, projetos e galeria.
 
-## Requisitos
+## Tecnologias
 
-- Node.js 20+
-- npm
+React, TypeScript/JavaScript, Vite e Supabase.
 
-## Comandos
+## Executar localmente
+
+Requisitos: Node.js 20+ e npm.
 
 ```bash
 npm install
 npm run dev
-npm run build
 ```
 
-## API
+Comandos úteis: `npm run build`, `npm run lint` e `npm run typecheck`.
 
-A URL da API pode ser definida de duas formas:
+## Recursos
 
-- `src/config.js` (padrao do projeto)
-- `.env` com `VITE_API_URL`
+- Dashboard e gestão de clubes por UTEC.
+- Roteiros didáticos, galeria, clubes de competição e projetos FIC/FECOM.
+- Administração de usuários e controles do banco conforme o perfil.
+- Edu: assistente de consulta com respostas locais, sem API de IA.
 
-Exemplo:
+## Documentação para desenvolvimento
 
-```bash
-VITE_API_URL=https://script.google.com/macros/s/AKfycbw3W32H-3G90jQEvne21SQURKAkEFhY2TZnuiY4Xor7JrG_iGwGatlqc6t1q8vfinH6/exec
-```
+Consulte a [Especificação técnica](docs/ESPECIFICACAO_TECNICA.md) para arquitetura, autenticação, permissões, dados, integrações e manutenção.
 
-## Estrutura principal
-
-- `src/pages`: rotas de Login, Dashboard, Clubes e Detalhes
-- `src/components`: sidebar, dashboard e modais
-- `src/services/api.js`: comunicacao com backend
-- `src/hooks/useClubes.js`: estado e operacoes de clubes
-- `src/styles/styles.css`: base visual e design system
-- `src/styles/legacy.css`: layout do painel e responsividade
-
-## Observacoes
-
-- O projeto usa graficos com `react-chartjs-2` / `chart.js`.
-- O app possui metadados para instalacao em mobile (manifest + icones em `public`).
-
-## Geradores de Listagem UTEC
-
-Para gerar listagens de escolas por UTEC na planilha, copie os arquivos correspondentes para o Apps Script:
-
-- **Anos Iniciais**: `scripts/listagem-utec.js` → opcao `Painel de Clubes > Gerar listagem UTEC`
-- **Anos Finais**: `scripts/listagem-utec-finais.js` → opcao `Painel de Clubes > Gerar listagem UTEC - Finais`
-
-Se a aba de origem tiver outro nome, ajuste `SOURCE_SHEET_NAMES` no topo de cada arquivo.
+Os comandos de importação de clubes e alunos estão disponíveis como `npm run import:clubes` e `npm run import:alunos`.

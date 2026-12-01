@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ClubFormModal } from './components/ClubFormModal';
+import { EduChatbot } from './components/EduChatbot';
 import { useClubes } from './hooks/useClubes';
 import { DashboardPage } from './pages/DashboardPage';
 import { ClubsPanelPage } from './pages/ClubsPanelPage';
@@ -84,6 +85,7 @@ function AppRoutes() {
   const [userRole, setUserRole] = useState(() => normalizeAccessLevel(localStorage.getItem(USER_ROLE_STORAGE_KEY) || 'editor'));
   const [userUtecScope, setUserUtecScope] = useState(localStorage.getItem(USER_UTEC_SCOPE_STORAGE_KEY) || '');
   const [userCanSeeAllUtecs, setUserCanSeeAllUtecs] = useState(() => localStorage.getItem(USER_VIEW_ALL_UTECS_STORAGE_KEY) === 'true');
+  const [isEduHiddenForDetails, setIsEduHiddenForDetails] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [newClubModalOpen, setNewClubModalOpen] = useState(false);
   const [newClubSaving, setNewClubSaving] = useState(false);
@@ -116,6 +118,7 @@ function AppRoutes() {
     canViewAllUtecs: userCanSeeAllUtecs,
   });
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     let cancelled = false;
@@ -533,6 +536,7 @@ function AppRoutes() {
               utecOptions={utecOptions as never[]}
               utecScope={resolvedUtecScope}
               canViewAllUtecs={userCanSeeAllUtecs}
+              onEduDetailChange={setIsEduHiddenForDetails}
             />
           )}
         />
@@ -558,6 +562,7 @@ function AppRoutes() {
               utecOptions={utecOptions as never[]}
               utecScope={resolvedUtecScope}
               canViewAllUtecs={userCanSeeAllUtecs}
+              onEduDetailChange={setIsEduHiddenForDetails}
             />
           )}
         />
@@ -616,6 +621,10 @@ function AppRoutes() {
         />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
+
+      {!isEduHiddenForDetails && !/^\/clubes\/[^/]+(?:\/editar)?\/?$/.test(location.pathname) && (
+        <EduChatbot userRole={normalizedRole} />
+      )}
 
       <ClubFormModal
         key={newClubModalOpen ? 'new-open' : 'new-closed'}

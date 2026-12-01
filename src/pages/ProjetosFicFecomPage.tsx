@@ -25,6 +25,7 @@ interface ProjetosFicFecomPageProps {
   utecOptions?: Array<{ value: string; label: string }>;
   utecScope?: string;
   canViewAllUtecs?: boolean;
+  onEduDetailChange?: (isInDetail: boolean) => void;
 }
 
 export function ProjetosFicFecomPage({
@@ -44,6 +45,7 @@ export function ProjetosFicFecomPage({
   utecOptions = [],
   utecScope = '',
   canViewAllUtecs = false,
+  onEduDetailChange,
 }: ProjetosFicFecomPageProps) {
   const [projetos, setProjetos] = useState<ProjetoFicFecom[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,6 +95,11 @@ export function ProjetosFicFecomPage({
     if (!selectedProjetoId) return null;
     return projetos.find((p) => p.id === selectedProjetoId) || null;
   }, [projetos, selectedProjetoId]);
+
+  useEffect(() => {
+    onEduDetailChange?.(Boolean(selectedProjeto));
+    return () => onEduDetailChange?.(false);
+  }, [onEduDetailChange, selectedProjeto]);
 
   const normalizedSearch = search.trim().toLowerCase();
 

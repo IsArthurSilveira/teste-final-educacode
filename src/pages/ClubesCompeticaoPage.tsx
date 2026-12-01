@@ -26,6 +26,7 @@ interface ClubesCompeticaoPageProps {
   utecOptions?: Array<{ value: string; label: string }>;
   utecScope?: string;
   canViewAllUtecs?: boolean;
+  onEduDetailChange?: (isInDetail: boolean) => void;
 }
 
 export function ClubesCompeticaoPage({
@@ -45,6 +46,7 @@ export function ClubesCompeticaoPage({
   utecOptions = [],
   utecScope = '',
   canViewAllUtecs = false,
+  onEduDetailChange,
 }: ClubesCompeticaoPageProps) {
   const [clubes, setClubes] = useState<ClubeCompeticao[]>([]);
   const [search, setSearch] = useState('');
@@ -113,6 +115,11 @@ export function ClubesCompeticaoPage({
     if (!selectedClubId) return null;
     return clubes.find((c) => c.id === selectedClubId) || null;
   }, [clubes, selectedClubId]);
+
+  useEffect(() => {
+    onEduDetailChange?.(Boolean(selectedClube));
+    return () => onEduDetailChange?.(false);
+  }, [onEduDetailChange, selectedClube]);
 
   const normalizedSearch = search.trim().toLowerCase();
 
