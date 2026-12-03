@@ -6,6 +6,7 @@ Guia de referência para manutenção e evolução do painel. Este documento des
 
 - Aplicação SPA com React 19, React Router 7 em `HashRouter`, Vite 8 e código misto TypeScript/JavaScript.
 - Supabase JS para autenticação/dados; Chart.js para gráficos; `xlsx` e jsPDF para exportações.
+- Backend opcional do Edu em Python/FastAPI, Ollama para inferência local e SQLite para o índice vetorial local.
 - A inicialização acontece em [`src/main.jsx`](../src/main.jsx): monta `App` em `StrictMode` e importa os estilos globais.
 - [`src/App.tsx`](../src/App.tsx) mantém autenticação, perfil, escopo UTEC, navegação e rotas.
 - O frontend consulta o Supabase diretamente pelo cliente de [`src/services/supabase.ts`](../src/services/supabase.ts). [`src/services/api.ts`](../src/services/api.ts) é uma camada de ações (`acao`) que normaliza parâmetros, executa consultas/mutações e adapta os resultados para as páginas.
@@ -35,6 +36,7 @@ O servidor Vite usa a porta `3000`. Não há script `test` configurado no `packa
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave pública do Supabase. |
 | `VITE_SUPABASE_ANON_KEY` | Alternativa à chave publicável. |
 | `VITE_API_URL` | Usada pelos scripts de importação do Apps Script. O despachante principal de `api.ts` consulta Supabase diretamente. |
+| `VITE_EDU_API_URL` | URL opcional da API Python local do Edu, por exemplo `http://127.0.0.1:8000`. |
 
 [`src/config.ts`](../src/config.ts) define valores padrão para a configuração do frontend. A tela de banco também permite configurar URL e chave publicável no navegador; esses valores personalizados ficam no `localStorage` do navegador atual.
 
@@ -130,15 +132,61 @@ Ao alterar uma ação:
 
 ## 6. Assistente Edu
 
-O Edu é um componente local, sem modelo generativo e sem chamada a serviço externo.
+O Edu tem dois modos. Sem `VITE_EDU_API_URL`, mantém a FAQ local em [`src/data/eduKnowledge.ts`](../src/data/eduKnowledge.ts). Com essa variável configurada, a interface chama o backend Python/FastAPI em [`backend/app`](../backend/app), e as perguntas são respondidas via Ollama local.
 
-- Interface: [`src/components/EduChatbot.tsx`](../src/components/EduChatbot.tsx).
-- Perguntas, palavras-chave e respostas: [`src/data/eduKnowledge.ts`](../src/data/eduKnowledge.ts).
-- O texto é normalizado e comparado com palavras-chave; a melhor correspondência disponível é respondida. Sem correspondência, o Edu oferece uma resposta de fallback.
-- `canView` de cada tópico usa os helpers de permissões. As sugestões são filtradas pelo perfil; uma pergunta restrita recebe uma resposta genérica. Não inclua segredos nem dados privados nessa base: ela é compilada no frontend.
-- As mensagens ficam apenas no estado React e não são enviadas a API nem persistidas.
-- O widget fica no layout autenticado. É ocultado nas telas de detalhes de clubes, competição e projetos; modais existentes aparecem acima dele.
-- Para adicionar uma pergunta, inclua tópico, pergunta sugerida, sinônimos, resposta e `canView`; confira também a prioridade de sugestões por perfil.
+### Fluxo do modo RAG local
+
+1. A interface obtém o access token da sessão Supabase e envia a pergunta à API `POST /chat`.
+2. O backend valida o token com Supabase Auth e carrega o perfil atual em `public.usuarios`; não confia em perfil enviado pelo navegador.
+3. Perguntas de diagnóstico consultam um conjunto fixo de indicadores agregados. Contagens individuais reconhecidas também usam consultas fixas (clubes, escolas distintas com clube, alunos de clubes regulares, competição e projetos). Outras perguntas passam pela classificação do Ollama.
+4. Perguntas do guia usam embeddings Ollama para recuperar trechos do Markdown em [`backend/knowledge`](../backend/knowledge), depois pedem ao modelo uma resposta baseada nos trechos recuperados. A resposta lista as fontes.
+5. Consultas analíticas leem apenas IDs técnicos, status e UTEC necessários para agregar: total/status de clubes e projetos, clubes sem encontro/treino registrado e, para perfis globais, distribuição por UTEC. O Ollama recebe apenas o snapshot agregado, não nomes ou registros individuais. As contagens também usam tabelas/colunas fixas e o filtro de `id_utec` derivado do perfil. Nunca são executados SQL ou filtros escritos pelo modelo.
+
+O diagnóstico é um retrato do estado atual, não uma análise de tendência ou de causalidade. Ausência de encontro registrado não prova que a atividade não ocorreu; status pendente não prova atraso sem datas/prazos. Para comparar evolução ao longo do tempo, seria necessário planejar e persistir snapshots históricos com controles de acesso e retenção.
+
+O backend usa a chave **publicável/anon** junto do JWT da sessão e não precisa de `service_role`. Ele não oferece endpoints genéricos de consulta. O banco atual tem políticas RLS amplas para leitura autenticada; portanto, o filtro UTEC implementado limita as consultas do Edu, mas não substitui políticas RLS por linha para proteger o banco inteiro.
+
+### Executar localmente
+
+Pré-requisitos: Python 3.10+, Ollama instalado e os modelos escolhidos baixados.
+
+```powershell
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Edite `backend/.env` com o URL Supabase e a chave publicável do projeto. Nunca use `service_role`. Se o Educacode estiver configurado para outro projeto Supabase no navegador, use o mesmo projeto para o backend.
+
+Com Ollama rodando:
+
+```powershell
+python -m app.index
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Na raiz do projeto, configure `VITE_EDU_API_URL=http://127.0.0.1:8000` em `.env.local` e reinicie o Vite. O arquivo `.env.local` não deve ser commitado. Se a variável não estiver configurada, o Edu continua usando a FAQ local.
+
+O índice é criado em `backend/data/edu-index.sqlite3`, ignorado pelo Git, e deve ser reconstruído com `python -m app.index` após alterar os documentos. Os modelos Ollama são baixados separadamente e ocupam espaço em disco. O backend é para desenvolvimento local; não o exponha publicamente sem implementar controles de origem, abuso, disponibilidade e segurança adequados.
+
+Testes do backend:
+
+```powershell
+cd backend
+python -m unittest discover -s tests
+```
+
+### Alterar conteúdo e consultas
+
+- Edite o guia em `backend/knowledge/*.md` e reindexe.
+- Edite as respostas FAQ/sugestões em [`src/data/eduKnowledge.ts`](../src/data/eduKnowledge.ts), usadas no modo sem backend.
+- Novos acessos ao banco exigem uma intenção explicitamente permitida em `ollama.py`, validação no backend e função com tabela/colunas limitadas em `supabase_access.py`. Preserve o escopo UTEC e retorne dados agregados; nunca crie um executor de SQL livre.
+- O guia RAG deve conter apenas processos gerais. Para indexar documentação restrita, adicione metadados de acesso e aplique a autorização no backend antes da recuperação; não use somente a filtragem visual do frontend.
+- A configuração CORS do backend só permite origens localhost por padrão.
 
 ## 7. Integrações e recursos complementares
 
@@ -152,5 +200,6 @@ O Edu é um componente local, sem modelo generativo e sem chamada a serviço ext
 - ESLint: `npm run lint`.
 - TypeScript: `npm run typecheck`; a configuração usa `strict`, `allowJs` e `noEmit`.
 - Build de produção: `npm run build`.
-- Não há runner/teste automatizado configurado atualmente.
+- Backend Python: `python -m unittest discover -s tests` dentro de `backend`.
+- Não há runner de testes frontend configurado atualmente.
 - O projeto usa `.tsx` e `.jsx`; preserve o padrão e os contratos existentes ao adicionar módulos.

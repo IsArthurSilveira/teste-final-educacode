@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getEduAnswer, getEduSuggestions } from '../data/eduKnowledge';
+import { askEduLocal, isEduRagEnabled, type EduSource } from '../services/edu';
 
 interface EduChatbotProps {
   userRole: string;
@@ -8,6 +9,7 @@ interface EduChatbotProps {
 interface ChatMessage {
   author: 'user' | 'edu';
   text: string;
+  sources?: EduSource[];
 }
 
 export function EduChatbot({ userRole }: EduChatbotProps) {
@@ -15,9 +17,15 @@ export function EduChatbot({ userRole }: EduChatbotProps) {
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
-  const suggestions = getEduSuggestions(userRole);
+  const suggestions = [
+    ...(isEduRagEnabled()
+      ? [{ id: 'analyze-bottlenecks', question: 'Quais são os principais gargalos que devo analisar?' }]
+      : []),
+    ...getEduSuggestions(userRole),
+  ];
   const visibleSuggestions = showAllSuggestions ? suggestions : suggestions.slice(0, 5);
 
   useEffect(() => {
@@ -28,21 +36,41 @@ export function EduChatbot({ userRole }: EduChatbotProps) {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  function sendQuestion(question: string) {
+  async function sendQuestion(question: string) {
     const text = question.trim();
-    if (!text) return;
+    if (!text || isLoading) return;
 
-    setMessages((currentMessages) => [
-      ...currentMessages,
-      { author: 'user', text },
-      { author: 'edu', text: getEduAnswer(text, userRole) },
-    ]);
+    setMessages((currentMessages) => [...currentMessages, { author: 'user', text }]);
     setDraft('');
+    if (!isEduRagEnabled()) {
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { author: 'edu', text: getEduAnswer(text, userRole) },
+      ]);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const result = await askEduLocal(text);
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { author: 'edu', text: result.answer, sources: result.sources },
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível consultar o Edu local.';
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { author: 'edu', text: message },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    sendQuestion(draft);
+    void sendQuestion(draft);
   }
 
   return (
@@ -80,9 +108,16 @@ export function EduChatbot({ userRole }: EduChatbotProps) {
                   key={`${message.author}-${index}`}
                 >
                   {message.text}
+                  {message.sources && message.sources.length > 0 && (
+                    <span className="edu-chatbot__sources">
+                      Fontes: {message.sources.map((source) => `${source.source} — ${source.heading}`).join('; ')}
+                    </span>
+                  )}
                 </p>
               ))
             )}
+            {isLoading && <p className="edu-chatbot__message edu-chatbot__message--edu">Consultando o Edu local...</p>}
+            <div ref={transcriptEndRef} />
             <div className="edu-chatbot__suggestion-group">
               <h3>Perguntas rápidas</h3>
               <div className="edu-chatbot__suggestions" aria-label="Perguntas sugeridas">
@@ -90,7 +125,8 @@ export function EduChatbot({ userRole }: EduChatbotProps) {
                   <button
                     type="button"
                     key={suggestion.id}
-                    onClick={() => sendQuestion(suggestion.question)}
+                    onClick={() => { void sendQuestion(suggestion.question); }}
+                    disabled={isLoading}
                   >
                     {suggestion.question}
                   </button>
@@ -107,7 +143,6 @@ export function EduChatbot({ userRole }: EduChatbotProps) {
                 )}
               </div>
             </div>
-            <div ref={transcriptEndRef} />
           </div>
 
           <form className="edu-chatbot__form" onSubmit={handleSubmit}>
@@ -119,12 +154,17 @@ export function EduChatbot({ userRole }: EduChatbotProps) {
               placeholder="Escreva sua dúvida..."
               aria-label="Escreva sua dúvida para o Edu"
               maxLength={300}
+              disabled={isLoading}
             />
-            <button type="submit" disabled={!draft.trim()} aria-label="Enviar pergunta">
+            <button type="submit" disabled={!draft.trim() || isLoading} aria-label="Enviar pergunta">
               <span className="material-symbols-rounded" aria-hidden="true">send</span>
             </button>
           </form>
-          <p className="edu-chatbot__note">Consulta local; sua pergunta não é enviada a uma API de IA.</p>
+          <p className="edu-chatbot__note">
+            {isEduRagEnabled()
+              ? 'Modelo local via Ollama; consulta Supabase somente para totais autorizados.'
+              : 'Respostas locais; configure a API Python para ativar o RAG com Ollama.'}
+          </p>
         </section>
       )}
 

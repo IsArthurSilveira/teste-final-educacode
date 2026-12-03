@@ -22,10 +22,12 @@ Comandos úteis: `npm run build`, `npm run lint` e `npm run typecheck`.
 - Dashboard e gestão de clubes por UTEC.
 - Roteiros didáticos, galeria, clubes de competição e projetos FIC/FECOM.
 - Administração de usuários e controles do banco conforme o perfil.
-- Edu: assistente de consulta com respostas locais, sem API de IA.
+- Edu: respostas locais e, opcionalmente, RAG com Ollama e API Python local.
 
 ## Documentação para desenvolvimento
 
 Consulte a [Especificação técnica](docs/ESPECIFICACAO_TECNICA.md) para arquitetura, autenticação, permissões, dados, integrações e manutenção.
 
 Os comandos de importação de clubes e alunos estão disponíveis como `npm run import:clubes` e `npm run import:alunos`.
+
+Para configurar o backend local do Edu, consulte a [Especificação técnica](docs/ESPECIFICACAO_TECNICA.md#6-assistente-edu).

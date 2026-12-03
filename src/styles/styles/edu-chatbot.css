@@ -172,6 +172,18 @@
   white-space: pre-line;
 }
 
+.edu-chatbot__sources {
+  display: block;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.edu-chatbot__suggestions button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .edu-chatbot__message--user {
   margin-left: auto;
   background: #164e9b;
